@@ -141,7 +141,11 @@ find_package(${QT_VER} COMPONENTS ${QT_COMPONENTS} REQUIRED)
 
 # ----------------------------- Executable --------------------------------------
 
-add_executable(lunar-client-qt WIN32 MACOSX_BUNDLE ${SOURCE_FILES} ${VERSION_FILE} res.qrc)
+if(WIN32)
+    set(WIN32_ICON_RC res/lunar-client-qt.rc)
+endif()
+
+add_executable(lunar-client-qt WIN32 MACOSX_BUNDLE ${SOURCE_FILES} ${VERSION_FILE} res.qrc ${WIN32_ICON_RC})
 
 # ----------------------------- Compile Definitions --------------------------------
 

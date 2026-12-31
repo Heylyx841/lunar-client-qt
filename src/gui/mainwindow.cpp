@@ -28,35 +28,7 @@
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::load()), offlineLauncher(config, false, NULL){
     setWindowTitle(QStringLiteral("Lunar Client Qt v") + BuildConfig::VERSION);
-    static QString icon = FS::combinePaths(QCoreApplication::applicationDirPath(), QStringLiteral("icon.ico"));
-    if (QFile::exists(icon))
-        setWindowIcon(QIcon(icon));
-    else {
-        QString lcloc =
-#if defined(Q_OS_WIN)
-            QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/Programs/Lunar Client/Lunar Client.exe");
-        if (!QFile::exists(lcloc)) {
-            lcloc = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/Programs/lunarclient/Lunar Client.exe");
-        }
-#elif defined(Q_OS_DARWIN)
-            QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/lunarclient/Lunar Client"; //Need location
-#else
-            QDir::homePath() + "/lunarclient/Lunar Client"; // Need location
-#endif
-        QFileInfo fin(lcloc);
-        if (fin.exists()) {
-            QFileSystemModel* model = new QFileSystemModel(this);
-            QIcon ic = model->fileIcon(model->index(fin.filePath()));
-            QPixmap pixmap = ic.pixmap(ic.actualSize(QSize(1028, 1028)));
-            if (!pixmap.isNull()) {
-                setWindowIcon(pixmap);
-                QFile file(icon);
-                if (file.open(QIODevice::WriteOnly)) {
-                    pixmap.save(&file, "ICO");
-                }
-            }
-        }
-    }
+    setWindowIcon(QIcon(QStringLiteral(":/res/icons/app.svg")));
     
 
     QWidget* centralWidget = new QWidget();

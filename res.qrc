@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file>res/icons/app.svg</file>
         <file>res/icons/cog.svg</file>
         <file>res/icons/account.svg</file>
         <file>res/icons/openfolder.svg</file>
