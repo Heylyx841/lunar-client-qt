@@ -3,13 +3,25 @@
 #include <QEventLoop>
 #include <QStandardPaths>
 #include <QTimer>
+#include <cstring>
 
 #include "auth/accountstore.h"
 #include "auth/msauth.h"
 #include "gui/mainwindow.h"
 #include "launch/offlinelauncher.h"
+#include "util/borderless.h"
 
 int main(int argc, char *argv[]) {
+#ifdef Q_OS_WIN
+    // Short-lived headless helper mode spawned when launching Minecraft in true borderless fullscreen.
+    // Runs before QApplication so it has zero GUI overhead and sets Per-Monitor-V2 DPI awareness cleanly.
+    if (argc >= 3 && std::strcmp(argv[1], "--apply-borderless") == 0) {
+        bool ok = false;
+        const qint64 pid = QString::fromLocal8Bit(argv[2]).toLongLong(&ok);
+        return ok ? Borderless::runWindowBorderlessHelper(pid) : 1;
+    }
+#endif
+
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("lunar-client-qt"));
 

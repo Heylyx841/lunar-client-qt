@@ -119,6 +119,8 @@ set(SOURCE_FILES
         src/gui/mods/modsview.h
         src/gui/style/removeoutline.cpp
         src/gui/style/removeoutline.h
+        src/util/borderless.cpp
+        src/util/borderless.h
         src/util/fs.cpp src/util/fs.h
         src/util/utils.cpp
         src/util/utils.h
@@ -180,7 +182,7 @@ list(TRANSFORM QT_COMPONENTS PREPEND ${QT_VER}:: OUTPUT_VARIABLE QT_LIBS)
 
 target_link_libraries(lunar-client-qt ${QT_LIBS})
 if(WIN32)
-    target_link_libraries(lunar-client-qt crypt32)
+    target_link_libraries(lunar-client-qt crypt32 dwmapi)
 endif()
 
 # ---------------------- Set include directory ---------------------------

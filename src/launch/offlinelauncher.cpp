@@ -5,49 +5,18 @@
 #include "offlinelauncher.h"
 
 #include <QCoreApplication>
-#include <QGuiApplication>
 #include <QProcess>
 #include <QDir>
 #include <QDirIterator>
-#include <QScreen>
 #include <QSize>
 #include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QElapsedTimer>
 #include <QIODevice>
-#include <cmath>
 
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
-
+#include "util/borderless.h"
 #include "util/fs.h"
 #include "util/utils.h"
-
-namespace {
-
-QSize getPrimaryDisplayNativeSize() {
-#ifdef Q_OS_WIN
-    DEVMODEW dm{};
-    dm.dmSize = sizeof(dm);
-    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm)
-        && dm.dmPelsWidth > 0 && dm.dmPelsHeight > 0) {
-        return QSize(static_cast<int>(dm.dmPelsWidth), static_cast<int>(dm.dmPelsHeight));
-    }
-#endif
-    if (QScreen* screen = QGuiApplication::primaryScreen()) {
-        const qreal dpr = screen->devicePixelRatio();
-        const QSize logical = screen->size();
-        const int w = static_cast<int>(std::lround(logical.width() * dpr));
-        const int h = static_cast<int>(std::lround(logical.height() * dpr));
-        if (w > 0 && h > 0) {
-            return QSize(w, h);
-        }
-    }
-    return {};
-}
-
-} // namespace
 
 OfflineLauncher::OfflineLauncher(const Config& config, const bool useCustomAssetIndex, const QString& customAssetIndex, QObject *parent) : Launcher(config, useCustomAssetIndex, customAssetIndex, parent) {
 }
@@ -129,7 +98,7 @@ bool OfflineLauncher::launch(const AccountData* account) {
     int launchHeight = config.windowHeight;
     if (config.borderlessFullscreen) {
         args << QStringLiteral("-Dorg.lwjgl.opengl.Window.undecorated=true");
-        const QSize nativeSize = getPrimaryDisplayNativeSize();
+        const QSize nativeSize = Borderless::primaryMonitorPhysicalSize();
         if (nativeSize.isValid()) {
             launchWidth = nativeSize.width();
             launchHeight = nativeSize.height();
@@ -180,10 +149,24 @@ bool OfflineLauncher::launch(const AccountData* account) {
     process.setStandardOutputFile(FS::combinePaths(logDir, "lcqt-stdout.log"), QIODevice::Truncate);
     process.setStandardErrorFile(FS::combinePaths(logDir, "lcqt-stderr.log"), QIODevice::Truncate);
 
-    if(!process.startDetached()){
+    qint64 gamePid = 0;
+    if (!process.startDetached(&gamePid)) {
         emit error("Failed to start process: " + process.errorString());
         return false;
     }
+
+#ifdef Q_OS_WIN
+    if (config.borderlessFullscreen && gamePid > 0) {
+        // LWJGL 2 calls Display.setResizable(true) right after createWindow(), which re-adds
+        // WS_THICKFRAME | WS_MAXIMIZEBOX and expands the window outside monitor bounds (breaking
+        // Windows 11 DirectFlip / Independent Flip / Optimizations for Windowed Games).
+        // Spawn a short-lived detached helper to strip frame styles and snap exact monitor bounds.
+        QProcess::startDetached(
+            QCoreApplication::applicationFilePath(),
+            QStringList{QStringLiteral("--apply-borderless"), QString::number(gamePid)}
+        );
+    }
+#endif
 
     if (!config.helpers.isEmpty())
     {
