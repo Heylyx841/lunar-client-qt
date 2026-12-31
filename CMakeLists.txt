@@ -10,7 +10,7 @@ set(CMAKE_AUTOUIC ON)
 
 option(INCLUDE_UPDATER "Include update checker" ON)
 
-set(QT_COMPONENTS Core Gui Widgets Svg)
+set(QT_COMPONENTS Core Gui Widgets Svg Network)
 
 
 find_package(Qt6 COMPONENTS
@@ -79,10 +79,16 @@ set_source_files_properties(${VERSION_FILE} PROPERTIES COMPILE_DEFINITIONS "QSL=
 
 set(SOURCE_FILES
         src/main.cpp
+        src/auth/accountstore.cpp
+        src/auth/accountstore.h
+        src/auth/msauth.cpp
+        src/auth/msauth.h
         src/gui/mainwindow.cpp
         src/gui/mainwindow.h
         src/launch/offlinelauncher.cpp
         src/launch/offlinelauncher.h
+        src/gui/pages/accountpage.cpp
+        src/gui/pages/accountpage.h
         src/gui/pages/generalpage.cpp
         src/gui/pages/generalpage.h
         src/gui/pages/configurationpage.h
@@ -126,11 +132,7 @@ endif()
 
 # ------------------------- Dependencies --------------------------
 
-set(QT_COMPONENTS Core Gui Widgets Svg)
-
-if(INCLUDE_UPDATER)
-    list(APPEND QT_COMPONENTS Network)
-endif()
+set(QT_COMPONENTS Core Gui Widgets Svg Network)
 
 find_package(${QT_VER} COMPONENTS ${QT_COMPONENTS} REQUIRED)
 
@@ -177,6 +179,9 @@ add_dependencies(lunar-client-qt CopyJars)
 list(TRANSFORM QT_COMPONENTS PREPEND ${QT_VER}:: OUTPUT_VARIABLE QT_LIBS)
 
 target_link_libraries(lunar-client-qt ${QT_LIBS})
+if(WIN32)
+    target_link_libraries(lunar-client-qt crypt32)
+endif()
 
 # ---------------------- Set include directory ---------------------------
 

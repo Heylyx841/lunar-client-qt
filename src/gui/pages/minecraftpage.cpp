@@ -26,6 +26,12 @@ MinecraftPage::MinecraftPage(Config &config, QWidget *parent) : ConfigurationPag
     serverContainer->addWidget(joinServerOnLaunch, 0, Qt::AlignHCenter);
     serverContainer->addWidget(serverToJoin);
 
+    borderlessFullscreen = new QCheckBox(QStringLiteral("Launch in Borderless Fullscreen"));
+    borderlessFullscreen->setToolTip(QStringLiteral(
+        "Launches Minecraft as a borderless window matching the primary monitor's native resolution "
+        "(-Dorg.lwjgl.opengl.Window.undecorated=true). Keep Minecraft's in-game Fullscreen setting OFF."
+    ));
+
     windowWidth = new QSpinBox();
     windowHeight = new QSpinBox();
 
@@ -35,18 +41,28 @@ MinecraftPage::MinecraftPage(Config &config, QWidget *parent) : ConfigurationPag
     windowHeight->setMinimum(0);
     windowHeight->setMaximum(99999);
 
+    connect(borderlessFullscreen, &QCheckBox::toggled, [this](bool checked) {
+        windowWidth->setDisabled(checked);
+        windowHeight->setDisabled(checked);
+    });
+
     QHBoxLayout* windowResContainer = new QHBoxLayout();
     windowResContainer->setSpacing(30);
     windowResContainer->addWidget(new QLabel(QStringLiteral("Window Width")));
     windowResContainer->addWidget(windowWidth, 1);
     windowResContainer->addWidget(new QLabel(QStringLiteral("Window Height")));
     windowResContainer->addWidget(windowHeight, 1);
+
+    QVBoxLayout* displayContainer = new QVBoxLayout();
+    displayContainer->setSpacing(12);
+    displayContainer->addWidget(borderlessFullscreen, 0, Qt::AlignHCenter);
+    displayContainer->addLayout(windowResContainer);
         
     QVBoxLayout* mainLayout = new QVBoxLayout();
     mainLayout->setSpacing(40);
     mainLayout->addLayout(WidgetUtils::createOptional(customMinecraftDir, minecraftPathChooser));
     mainLayout->addLayout(serverContainer);
-    mainLayout->addLayout(windowResContainer);
+    mainLayout->addLayout(displayContainer);
     mainLayout->addStretch(1);
 
     setLayout(mainLayout);
@@ -69,6 +85,7 @@ void MinecraftPage::apply() {
 
     config.windowWidth = windowWidth->value();
     config.windowHeight = windowHeight->value();
+    config.borderlessFullscreen = borderlessFullscreen->isChecked();
 }
 
 void MinecraftPage::load() {
@@ -80,6 +97,9 @@ void MinecraftPage::load() {
 
     windowWidth->setValue(config.windowWidth);
     windowHeight->setValue(config.windowHeight);
+    borderlessFullscreen->setChecked(config.borderlessFullscreen);
+    windowWidth->setDisabled(config.borderlessFullscreen);
+    windowHeight->setDisabled(config.borderlessFullscreen);
 }
 
 QString MinecraftPage::description() {

@@ -12,10 +12,13 @@
 #include <QComboBox>
 #include <QStandardPaths>
 
+#include "auth/accountstore.h"
+#include "auth/msauth.h"
 #include "launch/offlinelauncher.h"
 #include "launch/launcher.h"
 #include "pages/configurationpage.h"
 #include "pages/generalpage.h"
+#include "pages/accountpage.h"
 #include "pages/agentspage.h"
 #include "pages/modspage.h"
 #include "pages/helperspage.h"
@@ -32,11 +35,15 @@ public:
 
 private:
     void launch();
+    void launchWithAccount(const AccountData* account);
     void closeEvent(QCloseEvent* closeEvent) override;
     void apply();
     void load();
 private slots:
     void resetLaunchButtons();
+    void onAccountChanged(const AccountData& account);
+    void onLaunchRefreshSucceeded(const AccountData& account);
+    void onLaunchRefreshFailed(const QString& errorMessage);
     void errorCallback(const QString& message);
 
 #ifdef INCLUDE_UPDATER
@@ -51,8 +58,10 @@ private:
     QComboBox* modLoaderSelect;
 
     QList<ConfigurationPage*> pages;
+    AccountPage* accountPage;
 
     OfflineLauncher offlineLauncher;
+    MicrosoftAuth launchAuth;
 
     Config config;
 

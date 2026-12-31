@@ -39,9 +39,11 @@ void Config::save() {
     saveObj["serverIp"] = serverIp;
 
     saveObj["useWeave"] = useWeave;
+    saveObj["autoRefreshAccount"] = autoRefreshAccount;
 
     saveObj["windowWidth"] = windowWidth;
     saveObj["windowHeight"] = windowHeight;
+    saveObj["borderlessFullscreen"] = borderlessFullscreen;
 
     QJsonArray arr;
     for(const Agent& agent : agents){
@@ -127,7 +129,9 @@ Config Config::load() {
         jsonObj["serverIp"].toString(),
         jsonObj["windowWidth"].toInt(640),
         jsonObj["windowHeight"].toInt(480),
+        jsonObj["borderlessFullscreen"].toBool(false),
         jsonObj["useWeave"].toBool(false),
+        jsonObj["autoRefreshAccount"].toBool(true),
         agents,
         helpers,
         mods
@@ -143,16 +147,17 @@ void Config::saveJsonToConfig(const QJsonObject &jsonObject) {
 
     QFile configFile(configFilePath);
 
-    configFile.open(QIODevice::WriteOnly);
-
-    configFile.write(QJsonDocument(jsonObject).toJson());
-
-    configFile.close();
+    if (configFile.open(QIODevice::WriteOnly)) {
+        configFile.write(QJsonDocument(jsonObject).toJson());
+        configFile.close();
+    }
 }
 
 QJsonObject Config::loadJsonFromConfig() {
     QFile configFile(configFilePath);
-    configFile.open(QIODevice::ReadOnly | QIODevice::Text);
+    if (!configFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return {};
+    }
 
     QJsonObject jsonObj = QJsonDocument::fromJson(configFile.readAll()).object();
 

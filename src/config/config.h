@@ -61,8 +61,10 @@ public:
 
     int windowWidth;
     int windowHeight;
+    bool borderlessFullscreen;
 
     bool useWeave;
+    bool autoRefreshAccount;
 
     QList<Agent> agents;
     QStringList helpers;

@@ -7,6 +7,7 @@
 
 #include <QObject>
 
+#include "auth/accountstore.h"
 #include "launcher.h"
 
 
@@ -15,7 +16,8 @@ Q_OBJECT
 public:
     explicit OfflineLauncher(const Config& config, const bool useCustomAssetIndex, const QString& customAssetIndex, QObject* parent = nullptr);
 
-    bool launch();
+    bool launch() override;
+    bool launch(const AccountData* account);
 signals:
     void error(const QString& message);
 private:

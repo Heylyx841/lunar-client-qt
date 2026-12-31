@@ -34,20 +34,28 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     else {
         QString lcloc =
 #if defined(Q_OS_WIN)
-            QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/Programs/lunarclient/Lunar Client.exe");
+            QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/Programs/Lunar Client/Lunar Client.exe");
+        if (!QFile::exists(lcloc)) {
+            lcloc = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/Programs/lunarclient/Lunar Client.exe");
+        }
 #elif defined(Q_OS_DARWIN)
             QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/lunarclient/Lunar Client"; //Need location
 #else
             QDir::homePath() + "/lunarclient/Lunar Client"; // Need location
 #endif
         QFileInfo fin(lcloc);
-        QFileSystemModel* model = new QFileSystemModel;
-        QIcon ic = model->fileIcon(model->index(fin.filePath()));
-        QPixmap pixmap = ic.pixmap(ic.actualSize(QSize(1028, 1028)));
-        setWindowIcon(pixmap);
-        QFile file(icon);
-        file.open(QIODevice::WriteOnly);
-        pixmap.save(&file, "ICO");
+        if (fin.exists()) {
+            QFileSystemModel* model = new QFileSystemModel(this);
+            QIcon ic = model->fileIcon(model->index(fin.filePath()));
+            QPixmap pixmap = ic.pixmap(ic.actualSize(QSize(1028, 1028)));
+            if (!pixmap.isNull()) {
+                setWindowIcon(pixmap);
+                QFile file(icon);
+                if (file.open(QIODevice::WriteOnly)) {
+                    pixmap.save(&file, "ICO");
+                }
+            }
+        }
     }
     
 
@@ -62,8 +70,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
 
     pageList->setIconSize(QSize(32, 32));
 
+    accountPage = new AccountPage(config);
+
     pages = {
         new GeneralPage(config),
+        accountPage,
         new MinecraftPage(config),
         new AgentsPage(config),
         new ModsPage(config),
@@ -96,6 +107,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     connect(launchButton, &QPushButton::clicked, this, &MainWindow::launch);
 
     connect(&offlineLauncher, &OfflineLauncher::error, this, &MainWindow::errorCallback);
+    connect(accountPage, &AccountPage::accountChanged, this, &MainWindow::onAccountChanged);
+    connect(&launchAuth, &MicrosoftAuth::succeeded, this, &MainWindow::onLaunchRefreshSucceeded);
+    connect(&launchAuth, &MicrosoftAuth::failed, this, &MainWindow::onLaunchRefreshFailed);
 
     resetLaunchButtons();
 
@@ -158,16 +172,87 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
 }
 
 void MainWindow::resetLaunchButtons() {
+    const AccountData account = AccountStore::load();
     launchButton->setEnabled(true);
-    launchButton->setText(QStringLiteral("Launch"));
+    if (account.isSignedIn()) {
+        launchButton->setText(QStringLiteral("Launch\n(%1)").arg(account.username));
+    } else {
+        launchButton->setText(QStringLiteral("Launch\n(Offline)"));
+    }
 }
 
+void MainWindow::onAccountChanged(const AccountData& /*account*/) {
+    if (!launchAuth.isBusy()) {
+        resetLaunchButtons();
+    }
+}
 
-void MainWindow::launch(){
+void MainWindow::launch() {
+    if (launchAuth.isBusy()) {
+        return;
+    }
+
     apply();
-    offlineLauncher.launch();
-    if(config.closeOnLaunch)
+    config.save();
+
+    const AccountData account = AccountStore::load();
+    if (!account.isSignedIn()) {
+        launchWithAccount(nullptr);
+        return;
+    }
+
+    if (account.hasValidAccessToken(300)) {
+        launchWithAccount(&account);
+        return;
+    }
+
+    if (config.autoRefreshAccount && account.hasRefreshToken()) {
+        launchButton->setEnabled(false);
+        launchButton->setText(QStringLiteral("Refreshing\nsession..."));
+        launchAuth.refreshSession(account);
+        return;
+    }
+
+    const auto choice = QMessageBox::question(
+        this,
+        QStringLiteral("Microsoft Session Expired"),
+        QStringLiteral("The saved session for %1 has expired and could not be refreshed automatically.\n\nLaunch in offline mode instead?").arg(account.username),
+        QMessageBox::Yes | QMessageBox::No
+    );
+    if (choice == QMessageBox::Yes) {
+        launchWithAccount(nullptr);
+    }
+}
+
+void MainWindow::launchWithAccount(const AccountData* account) {
+    const bool launched = offlineLauncher.launch(account);
+    resetLaunchButtons();
+    if (launched && config.closeOnLaunch) {
         close();
+    }
+}
+
+void MainWindow::onLaunchRefreshSucceeded(const AccountData& account) {
+    QString saveErr;
+    if (!AccountStore::save(account, &saveErr)) {
+        errorCallback(QStringLiteral("Refreshed Microsoft session, but failed to save credentials:\n%1").arg(saveErr));
+    }
+    accountPage->reloadAccount();
+    launchWithAccount(&account);
+}
+
+void MainWindow::onLaunchRefreshFailed(const QString& errorMessage) {
+    resetLaunchButtons();
+    const auto choice = QMessageBox::warning(
+        this,
+        QStringLiteral("Session Refresh Failed"),
+        QStringLiteral("Could not refresh your Microsoft session before launching:\n\n%1\n\nLaunch in offline mode anyway?").arg(errorMessage),
+        QMessageBox::Yes | QMessageBox::No,
+        QMessageBox::No
+    );
+    if (choice == QMessageBox::Yes) {
+        launchWithAccount(nullptr);
+    }
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {

@@ -33,6 +33,7 @@ private:
     QCheckBox* joinServerOnLaunch;
     QLineEdit* serverToJoin;
 
+    QCheckBox* borderlessFullscreen;
     QSpinBox* windowWidth;
     QSpinBox* windowHeight;
 };
